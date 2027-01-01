@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CSE444 Lab 5 Practice</title>
+<meta name="claude:search" content="Interactive OpenGL lab practice page in Bengali with 17 likely questions on 2D shapes, 3D models, rotation, scaling, translation, keyboard and mouse input. Each has a live WebGL demo and full commented C++ code with changed lines highlighted.">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&display=swap" rel="stylesheet">
+<style>:root{color-scheme:light;--bg:#eef1f5;--fg:#17202e;--card:#fff;--line:#c6cedb;--acc:#1f5fd1;--on:#fff;--mark:#ffe89a}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#121826;--fg:#e4e9f2;--card:#1b2335;--line:#34405a;--acc:#7fa8ff;--on:#0c1220;--mark:#5a4a10}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 'Hind Siliguri',system-ui,sans-serif}
+header{padding:16px 24px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:1.5rem}
+.wrap{display:grid;grid-template-columns:230px minmax(0,1fr);gap:24px;padding:16px 24px;max-width:1200px;margin:auto}
+nav h4{margin:14px 0 4px}
+nav button{display:block;width:100%;text-align:left;margin:3px 0}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;padding:4px 12px;cursor:pointer;user-select:none}
+button[aria-pressed="true"]{background:var(--acc);color:var(--on)}
+canvas{width:100%;max-width:640px;height:auto;background:#000;display:block}
+#ctl{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#ctl button{touch-action:none}
+pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;font-size:13px;line-height:1.5}
+mark{background:var(--mark);color:inherit;display:inline-block;min-width:100%}
+@media (max-width:700px){.wrap{grid-template-columns:minmax(0,1fr);padding:12px}nav button{display:inline-block;width:auto;margin:3px}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#121826;--fg:#e4e9f2;--card:#1b2335;--line:#34405a;--acc:#7fa8ff;--on:#0c1220;--mark:#5a4a10}:root[data-theme="light"]{color-scheme:light;--bg:#eef1f5;--fg:#17202e;--card:#fff;--line:#c6cedb;--acc:#1f5fd1;--on:#fff;--mark:#ffe89a}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
+</head>
+<body>
+<header><h1>CSE444 Lab 5 Practice</h1>Index Buffer, 3D Model, Transformation আর Input-এর সম্ভাব্য প্রশ্ন</header>
+<div class="wrap">
+<nav id="nav"></nav>
+<main>
+<h2 id="q"></h2>
+<canvas id="c" width="800" height="600"></canvas>
+<div id="ctl"></div>
+<h3>কোথায় বদলাবেন</h3>
+<ul id="where"></ul>
+<div><button id="copy">কোড কপি করুন</button> <button id="down">.cpp ডাউনলোড</button></div>
+<pre id="code"></pre>
+</main>
+</div>
+<script>// ---------- shape data (demo আর C++ কোড দুটোই এখান থেকে তৈরি হয়) ----------
+const R=[1,0,0],G=[0,1,0],B=[0,0,1],Y=[1,1,0],C=[0,1,1],M=[1,0,1],W=[1,1,1];
+const mesh=(p,c,i)=>({v:p.flat(),c:c.flat(),i});
+const rect=mesh([[-.5,-.5,0],[.5,-.5,0],[.5,.5,0],[-.5,.5,0]],[R,G,B,Y],[0,1,2,0,2,3]);
+const house=mesh([[-.4,-.6,0],[.4,-.6,0],[.4,.1,0],[-.4,.1,0],[-.55,.1,0],[.55,.1,0],[0,.65,0]],[C,C,C,C,R,R,R],[0,1,2,0,2,3,4,5,6]);
+function fan(n){
+  const p=[[0,0,0]],c=[W],i=[];
+  for(let k=0;k<n;k++){
+    const a=k*2*Math.PI/n;
+    p.push([.6*Math.cos(a),.6*Math.sin(a),0]);
+    c.push([R,Y,G,C,B,M][Math.floor(k*6/n)]);
+    i.push(0,k+1,(k+1)%n+1);
+  }
+  return mesh(p,c,i);
+}
+const cv='--+ +-+ +++ -++ --- -+- ++- +-- -+- -++ +++ ++- --- +-- +-+ --+ +-- ++- +++ +-+ --- --+ -++ -+-'
+  .split(' ').map(p=>[...p].map(s=>s=='+'?.3:-.3));
+const cube=mesh(cv,[R,G,B,Y,C,M].flatMap(c=>[c,c,c,c]),[0,1,2,3,4,5].flatMap(f=>[0,1,2,0,2,3].map(i=>i+f*4)));
+const pyramid=mesh([[-.4,-.3,.4],[.4,-.3,.4],[.4,-.3,-.4],[-.4,-.3,-.4],[0,.45,0]],[R,G,B,Y,M],[0,1,4,1,2,4,2,3,4,3,0,4,0,2,1,0,3,2]);
+
+// ---------- questions: [key, variable, direction] ----------
+const LR=[['LEFT','thetaY',1],['RIGHT','thetaY',-1]],UD=[['UP','thetaX',1],['DOWN','thetaX',-1]],SD=[['S','s',1],['D','s',-1]];
+const q2=(g,t,q,m,o={})=>({g,t,q,m,u:'',k:[],...o});
+const q3=(g,t,q,o={})=>({g,t,q,m:cube,u:'XY',k:[],d3:true,...o});
+const Q=[
+ q2('2D শেপ','রঙিন চতুর্ভুজ','Index buffer দিয়ে ৪ রঙের rectangle আঁকো।',rect),
+ q2('2D শেপ','ঘর','Square আর triangle দিয়ে ভিন্ন রঙের ঘর আঁকো।',house),
+ q2('2D শেপ','ষড়ভুজ','রঙিন hexagon আঁকো।',fan(6)),
+ q2('2D শেপ','বৃত্ত','৩৬টি triangle দিয়ে রঙিন বৃত্ত আঁকো (800×600 window-তে একটু চ্যাপ্টা দেখাবে)।',fan(36)),
+ q3('3D মডেল','স্থির Cube','Cube-কে Y-axis-এ ৪৫° ঘুরিয়ে দেখাও।',{u:'Y'}),
+ q3('3D মডেল','Pyramid','রঙিন pyramid বানিয়ে ডানে-বামে ঘোরাও।',{m:pyramid,k:LR}),
+ q3('Rotation','ডানে-বামে (Y-axis)','Left/Right key দিয়ে cube ঘোরাও।',{k:LR}),
+ q3('Rotation','ওপরে-নিচে (X-axis)','Up/Down key দিয়ে cube ঘোরাও।',{k:UD}),
+ q2('Rotation','Z-axis','Q/E key দিয়ে rectangle-টি Z-axis-এ ঘোরাও।',rect,{u:'Z',k:[['Q','thetaZ',1],['E','thetaZ',-1]]}),
+ q3('Rotation','Auto rotation','কোনো key ছাড়াই cube ঘুরতে থাকবে।',{mode:'auto'}),
+ q3('Rotation','এক press, এক ধাপ','Left/Right প্রতিবার চাপলে ঠিক ১০° ঘুরবে।',{mode:'step',k:LR}),
+ q3('Scale ও Translation','বড়-ছোট (Scale)','S চাপলে বড়, D চাপলে ছোট করো।',{u:'XYS',k:SD}),
+ q3('Scale ও Translation','Slide-এর Task','V’ = Rx × Ry × S × V, সাথে key control।',{u:'XYS',k:[...LR,...UD,...SD]}),
+ q3('Scale ও Translation','সরানো (WASD)','W A S D দিয়ে cube সরাও।',{u:'TXY',k:[['W','ty',1],['S','ty',-1],['A','tx',-1],['D','tx',1]]}),
+ q3('মাউস ও অন্যান্য','Mouse click','বাম ক্লিকে Y-axis, ডান ক্লিকে X-axis-এ ১৫° ঘোরাও।',{mode:'click'}),
+ q3('মাউস ও অন্যান্য','Mouse drag','বাম button চেপে টেনে cube ঘোরাও।',{mode:'drag'}),
+ q3('মাউস ও অন্যান্য','রঙ বদল','C চাপলে cube-এর রঙ উল্টে যাবে, আবার চাপলে আগের রঙ।',{mode:'color',k:[['C']]})
+];
+
+// ---------- C++ generator (~ দিয়ে শুরু লাইন = বদলানো অংশ, হলুদ দেখায়) ----------
+const NAME={T:'transMatrix',X:'rotXMatrix',Y:'rotYMatrix',Z:'rotZMatrix',S:'scaleMatrix'};
+const ARR={T:'translation',X:'rotationX',Y:'rotationY',Z:'rotationZ',S:'scaling'};
+const VAL={T:'1,0,0,0,  0,1,0,0,  0,0,1,0,  tx,ty,0,1',X:'1,0,0,0,  0,c,n,0,  0,-n,c,0,  0,0,0,1',Y:'c,0,-n,0,  0,1,0,0,  n,0,c,0,  0,0,0,1',Z:'c,n,0,0,  -n,c,0,0,  0,0,1,0,  0,0,0,1',S:'s,0,0,0,  0,s,0,0,  0,0,s,0,  0,0,0,1'};
+const WHAT={thetaX:'X-axis এ ঘুরবে',thetaY:'Y-axis এ ঘুরবে',thetaZ:'Z-axis এ ঘুরবে',s:'size বদলাবে',tx:'ডানে-বামে সরবে',ty:'ওপরে-নিচে সরবে'};
+const num=n=>{let s=String(+n.toFixed(3));return (s.includes('.')?s:s+'.0')+'f'};
+const rows=(a,n,f)=>Array.from({length:a.length/n},(_,r)=>'    '+a.slice(r*n,r*n+n).map(f).join(', ')+',').join('\n');
+const changedMesh=q=>q.m!==(q.d3?cube:rect);
+
+function cpp(q){
+  const out=[],add=(t,ch)=>t.split('\n').forEach(l=>out.push((ch?'~':'')+l));
+  const isNew=m=>!(q.d3&&m==='Y'), ms=[...q.u], color=q.mode==='color';
+  add(`// প্রশ্ন: ${q.q}
+// Base file: ${q.d3?'3DCube.cpp':'IndexBuffer.cpp'}
+#define _USE_MATH_DEFINES
+#include <stdio.h>
+#include <cmath>
+#include <GL/glew.h>
+#include <GLFW/glfw3.h>
+
+const GLint WIDTH = 800, HEIGHT = 600;
+GLuint VAO, VBO[2], EBO, shader;`);
+  ms.forEach(m=>add(`GLuint u_${ARR[m]};   // ${NAME[m]}-এর location`,isNew(m)));
+
+  add('\n// ===== ধাপ ১: Shape-এর data =====');
+  const ch=changedMesh(q);
+  add(`GLfloat vertices[] = {   // প্রতি লাইনে একটি বিন্দু x, y, z\n${rows(q.m.v,3,num)}\n};`,ch);
+  add(`GLfloat colors[] = {     // প্রতি বিন্দুর R, G, B\n${rows(q.m.c,3,num)}\n};`,ch);
+  add(`GLuint indices[] = {     // প্রতি ৩টি সংখ্যা = একটি triangle\n${rows(q.m.i,3,String)}\n};`,ch);
+
+  add('\n// ===== ধাপ ২: Shader =====\nstatic const char* vShader = R"(\n#version 330\nlayout (location = 0) in vec3 pos;\nlayout (location = 1) in vec3 vertexColor;');
+  ms.forEach(m=>add(`uniform mat4 ${NAME[m]};`,isNew(m)));
+  if(color)add('uniform int inv;',true);
+  add('out vec3 fragColor;\nvoid main() {');
+  add(color?'    fragColor = inv == 1 ? vec3(1.0) - vertexColor : vertexColor;':'    fragColor = vertexColor;',color);
+  add(`    gl_Position = ${ms.map(m=>NAME[m]+' * ').join('')}vec4(pos, 1.0);`,ms.some(isNew));
+  add(`}
+)";
+
+static const char* fShader = R"(
+#version 330
+in vec3 fragColor;
+out vec4 color;
+void main() { color = vec4(fragColor, 1.0); }
+)";
+
+// ===== ধাপ ৩: Buffer তৈরি =====
+void CreateObject() {
+    glGenVertexArrays(1, &VAO);
+    glBindVertexArray(VAO);
+    glGenBuffers(2, VBO);
+
+    glBindBuffer(GL_ARRAY_BUFFER, VBO[0]);   // position
+    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, (GLvoid*)0);
+    glEnableVertexAttribArray(0);
+
+    glBindBuffer(GL_ARRAY_BUFFER, VBO[1]);   // color
+    glBufferData(GL_ARRAY_BUFFER, sizeof(colors), colors, GL_STATIC_DRAW);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 0, (GLvoid*)0);
+    glEnableVertexAttribArray(1);
+
+    glGenBuffers(1, &EBO);                   // index buffer
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
+    glBindVertexArray(0);
+}
+
+void AddShader(GLuint program, const char* code, GLenum type) {
+    GLuint s = glCreateShader(type);
+    glShaderSource(s, 1, &code, NULL);
+    glCompileShader(s);
+    glAttachShader(program, s);
+    glDeleteShader(s);
+}
+
+void CompileShaders() {
+    shader = glCreateProgram();
+    AddShader(shader, vShader, GL_VERTEX_SHADER);
+    AddShader(shader, fShader, GL_FRAGMENT_SHADER);
+    glLinkProgram(shader);`);
+  ms.forEach(m=>add(`    u_${ARR[m]} = glGetUniformLocation(shader, "${NAME[m]}");`,isNew(m)));
+  add(`}
+
+int main() {
+    if (!glfwInit()) return -1;
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    GLFWwindow* window = glfwCreateWindow(WIDTH, HEIGHT, "Lab 5", NULL, NULL);
+    if (!window) { glfwTerminate(); return -1; }
+    glfwMakeContextCurrent(window);
+    glewExperimental = GL_TRUE;
+    if (glewInit() != GLEW_OK) { glfwTerminate(); return -1; }
+    glViewport(0, 0, WIDTH, HEIGHT);
+    CreateObject();
+    CompileShaders();`);
+
+  add('\n    // ===== ধাপ ৪: শুরুর মান =====');
+  if(ms.includes('X'))add('    float thetaX = -45;',true);
+  if(ms.includes('Y'))add('    float thetaY = 45;');
+  if(ms.includes('Z'))add('    float thetaZ = 0;',true);
+  if(ms.includes('S'))add('    float s = 1;',true);
+  if(ms.includes('T'))add('    float tx = 0, ty = 0;',true);
+  if(q.mode==='step'||q.mode==='click')add('    bool wasL = false, wasR = false;   // আগের frame-এ চাপা ছিল কি না',true);
+  if(q.mode==='drag')add('    double lastX = 0, lastY = 0;',true);
+  if(color)add('    int inv = 0;\n    bool wasC = false;',true);
+
+  add(`
+    while (!glfwWindowShouldClose(window)) {
+        glfwPollEvents();
+        glEnable(GL_DEPTH_TEST);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glUseProgram(shader);
+
+        // ===== ধাপ ৫: Input (while loop-এর ভেতরে) =====`);
+  if(q.mode==='auto')add('        thetaY += 0.5f;   // প্রতি frame-এ নিজে থেকে ঘুরবে',true);
+  else if(q.mode==='step')add(`        bool L = glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS;
+        bool Rt = glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS;
+        if (L && !wasL) thetaY += 10;    // নতুন করে চাপলেই শুধু
+        if (Rt && !wasR) thetaY -= 10;
+        wasL = L;  wasR = Rt;`,true);
+  else if(q.mode==='click')add(`        bool L = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+        bool Rt = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
+        if (L && !wasL) thetaY += 15;    // এক ক্লিকে একবার
+        if (Rt && !wasR) thetaX += 15;
+        wasL = L;  wasR = Rt;`,true);
+  else if(q.mode==='drag')add(`        double x, y;
+        glfwGetCursorPos(window, &x, &y);
+        if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS) {
+            thetaY -= (x - lastX) * 0.5f;   // ডানে-বামে টান
+            thetaX -= (y - lastY) * 0.5f;   // ওপরে-নিচে টান
+        }
+        lastX = x;  lastY = y;`,true);
+  else if(color)add(`        bool cNow = glfwGetKey(window, GLFW_KEY_C) == GLFW_PRESS;
+        if (cNow && !wasC) inv = 1 - inv;
+        wasC = cNow;
+        glUniform1i(glGetUniformLocation(shader, "inv"), inv);`,true);
+  else q.k.forEach(([k,v,d])=>add(`        if (glfwGetKey(window, GLFW_KEY_${k}) == GLFW_PRESS) ${v} ${d>0?'+':'-'}= ${v.startsWith('theta')?'0.1f':'0.001f'};   // ${WHAT[v]}`,true));
+
+  if(ms.length)add('\n        // ===== ধাপ ৬: Matrix বানিয়ে shader-এ পাঠানো =====');
+  ms.forEach(m=>{
+    const trig='XYZ'.includes(m)?`            float c = cos(theta${m} * M_PI / 180.0f), n = sin(theta${m} * M_PI / 180.0f);\n`:'';
+    add(`        {\n${trig}            float ${ARR[m]}[16] = { ${VAL[m]} };\n            glUniformMatrix4fv(u_${ARR[m]}, 1, GL_FALSE, ${ARR[m]});\n        }`,isNew(m));
+  });
+  add('\n        glBindVertexArray(VAO);');
+  add(`        glDrawElements(GL_TRIANGLES, ${q.m.i.length}, GL_UNSIGNED_INT, 0);   // সংখ্যা = index কয়টি`,ch);
+  add(`        glBindVertexArray(0);
+        glfwSwapBuffers(window);
+    }
+    glfwDestroyWindow(window);
+    glfwTerminate();
+    return 0;
+}`);
+  return out;
+}
+
+// ---------- live demo (WebGL) ----------
+const $=id=>document.getElementById(id),cvs=$('c'),gl=cvs.getContext('webgl');
+let q,st,P,bufs,held=new Set();
+if(gl){
+  P=gl.createProgram();
+  const sh=(t,src)=>{const h=gl.createShader(t);gl.shaderSource(h,src);gl.compileShader(h);gl.attachShader(P,h)};
+  sh(gl.VERTEX_SHADER,'attribute vec3 p,k;uniform mat4 T,X,Y,Z,S;uniform float inv;varying vec3 f;void main(){f=mix(k,1.-k,inv);gl_Position=T*X*Y*Z*S*vec4(p,1.);}');
+  sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 f;void main(){gl_FragColor=vec4(f,1.);}');
+  gl.linkProgram(P);gl.useProgram(P);
+  bufs=[gl.createBuffer(),gl.createBuffer(),gl.createBuffer()];
+}
+function draw(){
+  if(!gl)return;
+  [['p',q.m.v],['k',q.m.c]].forEach(([n,d],j)=>{
+    gl.bindBuffer(gl.ARRAY_BUFFER,bufs[j]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);
+    const l=gl.getAttribLocation(P,n);gl.vertexAttribPointer(l,3,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(l);
+  });
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,bufs[2]);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(q.m.i),gl.STATIC_DRAW);
+  const set=(n,a)=>gl.uniformMatrix4fv(gl.getUniformLocation(P,n),false,a);
+  const {tx,ty,s}=st,cs=d=>[Math.cos(d*Math.PI/180),Math.sin(d*Math.PI/180)];
+  let [c,n]=cs(st.thetaX);set('X',[1,0,0,0, 0,c,n,0, 0,-n,c,0, 0,0,0,1]);
+  [c,n]=cs(st.thetaY);set('Y',[c,0,-n,0, 0,1,0,0, n,0,c,0, 0,0,0,1]);
+  [c,n]=cs(st.thetaZ);set('Z',[c,n,0,0, -n,c,0,0, 0,0,1,0, 0,0,0,1]);
+  set('S',[s,0,0,0, 0,s,0,0, 0,0,s,0, 0,0,0,1]);
+  set('T',[1,0,0,0, 0,1,0,0, 0,0,1,0, tx,ty,0,1]);
+  gl.uniform1f(gl.getUniformLocation(P,'inv'),st.inv);
+  gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.drawElements(gl.TRIANGLES,q.m.i.length,gl.UNSIGNED_SHORT,0);
+}
+const move=k=>q.k.filter(a=>a[0]===k).forEach(([,v,d])=>st[v]+=d*(v.startsWith('theta')?1.5:.01));
+function press(k){
+  if(q.mode==='color')st.inv=1-st.inv;
+  else if(q.mode==='step')st.thetaY+=k==='LEFT'?10:-10;
+  else if(q.mode==='click')st[k==='বাম ক্লিক'?'thetaY':'thetaX']+=15;
+  else{held.add(k);move(k)}
+}
+(function loop(){
+  if(q){held.forEach(move);if(q.mode==='auto')st.thetaY+=.5;draw()}
+  requestAnimationFrame(loop);
+})();
+
+// ---------- UI ----------
+function button(box,text){const b=document.createElement('button');b.textContent=text;box.append(b);return b}
+function show(i){
+  q=Q[i];held.clear();
+  st={thetaX:q.u.includes('X')?-45:0,thetaY:q.u.includes('Y')?45:0,thetaZ:0,s:1,tx:0,ty:0,inv:0};
+  document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+  cvs.style.touchAction=q.mode==='drag'?'none':'auto';
+  $('q').textContent=q.q;
+  $('ctl').textContent='';
+  const keys=q.mode==='click'?['বাম ক্লিক','ডান ক্লিক']:q.k.map(a=>a[0]);
+  keys.forEach(k=>{
+    const b=button($('ctl'),k);
+    b.onpointerdown=()=>press(k);
+    b.onpointerup=b.onpointerleave=b.onpointercancel=()=>held.delete(k);
+    b.onclick=e=>{if(!e.detail){press(k);held.delete(k)}};
+  });
+  button($('ctl'),'রিসেট').onclick=()=>show(i);
+  const list=[];
+  if(changedMesh(q))list.push('ধাপ ১: vertices, colors, indices এবং glDrawElements-এর সংখ্যা');
+  if([...q.u].some(m=>!(q.d3&&m==='Y'))||q.mode==='color')list.push('ধাপ ২ ও ৩: shader-এর uniform, gl_Position, CompileShaders()');
+  if(q.k.length||q.mode)list.push('ধাপ ৪ ও ৫: শুরুর variable আর while loop-এর input');
+  if([...q.u].some(m=>!(q.d3&&m==='Y')))list.push('ধাপ ৬: নতুন matrix');
+  if(!list.length)list.push('এটাই base code, কিছু বদলাতে হবে না');
+  $('where').innerHTML=list.map(t=>'<li>'+t+'</li>').join('');
+  const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  $('code').innerHTML=cpp(q).map(l=>l[0]==='~'?'<mark>'+esc(l.slice(1))+'</mark>':esc(l)).join('\n');
+}
+const source=()=>cpp(q).map(l=>l.replace(/^~/,'')).join('\n');
+$('copy').onclick=()=>navigator.clipboard.writeText(source()).then(()=>$('copy').textContent='কপি হয়েছে',()=>$('copy').textContent='কপি হয়নি');
+$('down').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+source()],{type:'text/plain'}));
+  a.download='lab5_q'+(Q.indexOf(q)+1)+'.cpp';a.click();
+};
+let group='';
+Q.forEach((x,i)=>{
+  if(x.g!==group){group=x.g;const h=document.createElement('h4');h.textContent=group;$('nav').append(h)}
+  button($('nav'),x.t).onclick=()=>show(i);
+});
+cvs.oncontextmenu=e=>e.preventDefault();
+cvs.onpointerdown=e=>{
+  if(q.mode==='click')press(e.button===2?'ডান ক্লিক':'বাম ক্লিক');
+  if(q.mode==='drag')cvs.setPointerCapture(e.pointerId);
+};
+cvs.onpointermove=e=>{
+  if(q.mode==='drag'&&(e.buttons&1)){const f=400/cvs.clientWidth;st.thetaY-=e.movementX*f;st.thetaX-=e.movementY*f}
+};
+const keyName=e=>e.key.startsWith('Arrow')?e.key.slice(5).toUpperCase():e.key.toUpperCase();
+addEventListener('keydown',e=>{
+  const k=keyName(e);
+  if(q.mode!=='click'&&q.k.some(a=>a[0]===k)){e.preventDefault();if(!e.repeat)press(k)}
+});
+addEventListener('keyup',e=>held.delete(keyName(e)));
+addEventListener('blur',()=>held.clear());
+show(0);
+</script>
+</body>
+</html>
